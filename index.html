@@ -61,20 +61,21 @@
             align-items: center;
             justify-content: center;
             z-index: 1;
-            filter: brightness(1.25)
-                drop-shadow(0 0 4px rgba(147, 197, 253, 0.9))
-                drop-shadow(0 0 10px rgba(59, 130, 246, 0.75));
+            filter: brightness(1.05) contrast(1.15)
+                drop-shadow(0 0 4px rgba(219, 234, 254, 0.95))
+                drop-shadow(0 0 10px rgba(96, 165, 250, 0.9))
+                drop-shadow(0 0 20px rgba(59, 130, 246, 0.8));
         }
         .neon-blue::before {
             content: "";
             position: absolute;
-            inset: -7px;
+            inset: -10px;
             border-radius: 9999px;
             background: radial-gradient(
                 circle,
-                rgba(191, 219, 254, 0.75) 0%,
-                rgba(59, 130, 246, 0.5) 40%,
-                rgba(37, 99, 235, 0.2) 65%,
+                rgba(219, 234, 254, 0.9) 0%,
+                rgba(96, 165, 250, 0.78) 35%,
+                rgba(59, 130, 246, 0.45) 62%,
                 transparent 78%
             );
             z-index: -1;
@@ -1658,8 +1659,8 @@
                     let labelColor = 'text-slate-400';
 
                     if (slot.status === 'scheduled') {
-                        bulbClass = 'text-blue-400 neon-blue opacity-100';
-                        bgBox = 'border border-blue-400 bg-blue-900/50 shadow-sm shadow-blue-900/50';
+                        bulbClass = 'text-blue-200 neon-blue opacity-100';
+                        bgBox = 'border border-blue-400 bg-blue-900/55 shadow-sm shadow-blue-500/30';
                         statusText = 'Đã lên lịch';
                         labelColor = 'text-blue-200 font-bold';
                     } else if (slot.status === 'posted') {
