@@ -68,6 +68,9 @@
                 <p id="currentDateDisplay" class="text-slate-300 text-[10px] mt-0.5 font-medium"></p>
             </div>
             <div class="flex items-center gap-1.5 flex-wrap">
+                <button onclick="openColorLibraryModal()" class="bg-violet-600 hover:bg-violet-500 text-white px-2 py-0.5 rounded text-[11px] font-semibold transition flex items-center gap-1 shadow" title="Tạo và quản lý kho màu tùy chỉnh">
+                    🎨 Kho màu
+                </button>
                 <button onclick="exportJSON()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-0.5 rounded text-[11px] font-semibold transition flex items-center gap-1 shadow">
                     📥 Xuất JSON
                 </button>
@@ -87,13 +90,80 @@
         </div>
 
         <!-- Thanh Tab Động Nhiều Ngày (Ghim cố định khi cuộn trang) -->
-        <div id="tabsContainer" class="sticky top-0 z-30 bg-darkBg/95 backdrop-blur-sm flex items-center border-b border-slate-700 mb-2.5 pt-1.5 pb-1 -mx-2 px-2 gap-1.5 overflow-x-auto no-scrollbar"></div>
+        <div id="tabsContainer" class="sticky top-0 z-30 bg-darkBg/95 backdrop-blur-sm flex items-center border-b border-slate-700 mb-2 pt-1.5 pb-1 -mx-2 px-2 gap-1.5 overflow-x-auto no-scrollbar"></div>
+
+        <!-- Thống kê số lượng ô & Page theo màu -->
+        <div id="colorStatsBar" class="flex items-center gap-1.5 flex-wrap mb-2.5 px-1 py-1 bg-slate-900/75 border border-slate-800 rounded-lg text-[11px]"></div>
 
         <!-- Vùng Bảng có nút Thêm/Bớt Hàng ở rìa trái & Cột ở rìa trên -->
         <div id="gridWrapper" class="relative pt-5 pl-5">
             <div id="colInsertBar" class="relative h-5 -mt-5 mb-0.5 select-none"></div>
             <div id="rowInsertBar" class="absolute left-0 top-5 bottom-0 w-5 select-none"></div>
             <div id="pagesGrid" class="grid gap-2" style="grid-template-columns: repeat(4, minmax(0, 1fr));"></div>
+        </div>
+    </div>
+
+    <!-- Modal Kho Màu Tùy Chỉnh -->
+    <div id="colorLibraryModal" class="fixed inset-0 bg-black/75 hidden flex items-center justify-center p-4 z-50" onclick="closeColorLibraryModal()">
+        <div class="bg-slate-900 border-2 border-violet-500 rounded-xl p-3.5 w-full max-w-[400px] shadow-2xl max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center mb-2.5 pb-1.5 border-b border-slate-800">
+                <h3 class="text-xs font-bold text-white">🎨 Kho Màu Tùy Chỉnh</h3>
+                <button onclick="closeColorLibraryModal()" class="text-slate-400 hover:text-white text-xs">✕</button>
+            </div>
+
+            <!-- Khu vực tạo màu mới thêm vào kho -->
+            <div class="mb-3 p-2.5 bg-darkBg/90 border border-slate-700 rounded-lg">
+                <div class="text-[11px] font-bold text-violet-300 mb-1.5">➕ Tạo màu mới vào kho màu chọn</div>
+                <div class="flex items-center gap-1.5 mb-2">
+                    <input type="color" id="newCustomColorHex" value="#ef4444" oninput="syncHexTextFromPicker(this.value)"
+                        class="w-8 h-7 rounded cursor-pointer bg-transparent border border-slate-600 p-0.5 shrink-0" title="Màu 1">
+                    <input type="text" id="newCustomColorHexText" value="#EF4444" maxlength="7" oninput="syncPickerFromHexText(this.value)" placeholder="#RRGGBB"
+                        class="w-20 bg-slate-900 border border-slate-600 rounded px-1.5 py-1 text-[11px] font-mono text-white focus:outline-none focus:border-violet-400">
+                    <input type="text" id="newCustomColorLabel" maxlength="22" placeholder="Tên màu (VD: Noel Đỏ Xanh)"
+                        class="flex-1 min-w-0 bg-slate-900 border border-slate-600 rounded px-2 py-1 text-[11px] text-white focus:outline-none focus:border-violet-400">
+                </div>
+
+                <!-- Chọn kiểu thẻ: Liền / Đứt / Kẹo gậy -->
+                <div class="mb-2">
+                    <div class="text-[10px] text-slate-300 font-medium mb-1">Kiểu mặc định của màu:</div>
+                    <div class="grid grid-cols-3 gap-1.5" id="newCustomStyleBtns">
+                        <button type="button" onclick="selectNewCustomStyle('solid')" data-cstyle="solid" class="new-cstyle-btn bg-violet-600 text-white border border-violet-400 py-1 px-1.5 rounded text-[10px] font-bold transition cursor-pointer">Liền</button>
+                        <button type="button" onclick="selectNewCustomStyle('dashed')" data-cstyle="dashed" class="new-cstyle-btn bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 py-1 px-1.5 rounded text-[10px] font-bold transition cursor-pointer">Đứt</button>
+                        <button type="button" onclick="selectNewCustomStyle('candy')" data-cstyle="candy" class="new-cstyle-btn bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 py-1 px-1.5 rounded text-[10px] font-bold transition cursor-pointer">🍬 Kẹo gậy</button>
+                    </div>
+                </div>
+
+                <!-- Ô chọn Màu 2 (hiện khi chọn Kẹo gậy Noel sọc chéo 2 màu) -->
+                <div id="candyColor2Row" class="hidden mb-2 p-2 rounded bg-slate-900/90 border border-slate-700/80 flex items-center justify-between gap-2">
+                    <span class="text-[10px] text-emerald-300 font-semibold">🍬 Màu sọc chéo 2:</span>
+                    <div class="flex items-center gap-1.5">
+                        <input type="color" id="newCustomColorHex2" value="#10b981" oninput="syncHex2TextFromPicker(this.value)"
+                            class="w-7 h-6 rounded cursor-pointer bg-transparent border border-slate-600 p-0.5 shrink-0">
+                        <input type="text" id="newCustomColorHex2Text" value="#10B981" maxlength="7" oninput="syncPicker2FromHexText(this.value)" placeholder="#RRGGBB"
+                            class="w-20 bg-darkBg border border-slate-600 rounded px-1.5 py-0.5 text-[11px] font-mono text-white focus:outline-none focus:border-emerald-400">
+                    </div>
+                </div>
+
+                <!-- Xem trước mẫu thẻ -->
+                <div class="flex items-center justify-between gap-2 mt-2">
+                    <div id="newCustomPreviewBox" class="px-2.5 py-1 rounded text-[10px] font-bold text-white bg-slate-900 border-[4px]" style="border-color:#ef4444;">
+                        Xem trước viền
+                    </div>
+                    <button type="button" onclick="createCustomColorInLibrary()" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[11px] font-bold cursor-pointer transition">
+                        Lưu vào kho
+                    </button>
+                </div>
+            </div>
+
+            <!-- Danh sách màu đã tạo trong kho -->
+            <div class="mb-3">
+                <div class="text-[11px] text-slate-300 font-medium mb-1.5">Màu tự tạo trong kho (bấm chữ kiểu để đổi Liền / Đứt / Kẹo gậy):</div>
+                <div id="customColorLibraryChips" class="flex items-center gap-1.5 flex-wrap bg-darkBg border border-slate-700 rounded-lg p-2 min-h-[42px]"></div>
+            </div>
+
+            <div class="flex justify-end pt-2 border-t border-slate-800">
+                <button type="button" onclick="closeColorLibraryModal()" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg text-[11px] font-semibold transition">Đóng</button>
+            </div>
         </div>
     </div>
 
@@ -182,6 +252,564 @@
         let isInitialLoadDone = false;
         let isSavingLocal = false;
         let modalTriState = 0; // 0: Tối, 1: Sáng (nối liền), 2: Vàng (đứt liên kết)
+        let activeColorFilter = null; // null = tất cả, hoặc groupKey để lọc nhóm màu + kiểu
+        let newCustomStyleMode = 'solid'; // 'solid' | 'dashed' | 'candy'
+
+        // Thẻ mặc định không màu (trung tính)
+        const UNCOLORED_THEME = {
+            key: 'none',
+            label: 'Không màu',
+            hex: '#475569',
+            cardClass: 'bg-slate-900 border-2 border-slate-700 hover:border-slate-500',
+            dividerClass: 'border-slate-800'
+        };
+
+        // Bảng màu có sẵn + kho màu tùy chỉnh do người dùng tự tạo thêm
+        const DEFAULT_COLOR_PALETTE = [
+            {
+                key: 'red',
+                label: 'Đỏ',
+                hex: '#ef4444',
+                dotClass: 'bg-red-500',
+                cardClass: 'bg-slate-900 border-[4px] border-red-500 hover:border-red-400',
+                dividerClass: 'border-red-500/50'
+            },
+            {
+                key: 'amber',
+                label: 'Vàng',
+                hex: '#fbbf24',
+                dotClass: 'bg-amber-400',
+                cardClass: 'bg-slate-800/95 border-[4px] border-amber-400 hover:border-amber-300',
+                dividerClass: 'border-amber-400/50'
+            },
+            {
+                key: 'blue',
+                label: 'Xanh dương',
+                hex: '#3b82f6',
+                dotClass: 'bg-blue-500',
+                cardClass: 'bg-slate-900 border-[4px] border-blue-500 hover:border-blue-400',
+                dividerClass: 'border-blue-500/50'
+            },
+            {
+                key: 'emerald',
+                label: 'Xanh lá',
+                hex: '#10b981',
+                dotClass: 'bg-emerald-500',
+                cardClass: 'bg-slate-900 border-[4px] border-emerald-500 hover:border-emerald-400',
+                dividerClass: 'border-emerald-500/50'
+            },
+            {
+                key: 'purple',
+                label: 'Tím',
+                hex: '#a855f7',
+                dotClass: 'bg-purple-500',
+                cardClass: 'bg-slate-900 border-[4px] border-purple-500 hover:border-purple-400',
+                dividerClass: 'border-purple-500/50'
+            },
+            {
+                key: 'pink',
+                label: 'Hồng',
+                hex: '#ec4899',
+                dotClass: 'bg-pink-500',
+                cardClass: 'bg-slate-900 border-[4px] border-pink-500 hover:border-pink-400',
+                dividerClass: 'border-pink-500/50'
+            },
+            {
+                key: 'orange',
+                label: 'Cam',
+                hex: '#f97316',
+                dotClass: 'bg-orange-500',
+                cardClass: 'bg-slate-900 border-[4px] border-orange-500 hover:border-orange-400',
+                dividerClass: 'border-orange-500/50'
+            },
+            {
+                key: 'cyan',
+                label: 'Xanh ngọc',
+                hex: '#22d3ee',
+                dotClass: 'bg-cyan-400',
+                cardClass: 'bg-slate-900 border-[4px] border-cyan-400 hover:border-cyan-300',
+                dividerClass: 'border-cyan-400/50'
+            },
+            {
+                key: 'slate',
+                label: 'Trắng bạc',
+                hex: '#e2e8f0',
+                dotClass: 'bg-slate-200',
+                cardClass: 'bg-slate-900 border-[4px] border-slate-200 hover:border-white',
+                dividerClass: 'border-slate-300/50'
+            }
+        ];
+
+        function normalizeStyleMode(mode) {
+            if (mode === 'dashed' || mode === 'candy') return mode;
+            return 'solid';
+        }
+
+        function getStyleShortLabel(mode) {
+            const m = normalizeStyleMode(mode);
+            if (m === 'dashed') return 'Đứt';
+            if (m === 'candy') return '🍬 Kẹo';
+            return 'Liền';
+        }
+
+        function getDefaultSecondaryHex(primaryHex) {
+            const p = normalizeHex(primaryHex) || '#ef4444';
+            return (p === '#10b981' || p === '#22c55e') ? '#ef4444' : '#10b981';
+        }
+
+        // Tạo background sọc chéo kẹo gậy Noel (border-box) trên nền ruột thẻ tối (padding-box)
+        function buildCandyStripeStyle(hex1, hex2, bgHex = '#0f172a', stripeWidth = 8) {
+            const c1 = normalizeHex(hex1) || '#ef4444';
+            const c2 = normalizeHex(hex2) || getDefaultSecondaryHex(c1);
+            const step1 = stripeWidth;
+            const step2 = stripeWidth * 2;
+            const stripeGrad = `repeating-linear-gradient(-45deg, ${c1} 0px, ${c1} ${step1}px, ${c2} ${step1}px, ${c2} ${step2}px)`;
+            return `border-color: transparent; background-image: linear-gradient(${bgHex}, ${bgHex}), ${stripeGrad}; background-origin: padding-box, border-box; background-clip: padding-box, border-box;`;
+        }
+
+        function buildCustomColorEntry(hex, label, key, styleMode, hex2) {
+            const cleanHex = normalizeHex(hex) || '#ef4444';
+            const cleanHex2 = normalizeHex(hex2) || getDefaultSecondaryHex(cleanHex);
+            const cleanLabel = String(label || '').trim() || cleanHex.toUpperCase();
+            return {
+                key: key || ('custom_' + cleanHex.replace('#', '').toLowerCase()),
+                label: cleanLabel,
+                hex: cleanHex,
+                hex2: cleanHex2,
+                styleMode: normalizeStyleMode(styleMode),
+                isCustom: true
+            };
+        }
+
+        function getAllColorPalette() {
+            const customList = Array.isArray(appData.customColors)
+                ? appData.customColors.map(c => buildCustomColorEntry(c.hex, c.label, c.key, c.styleMode, c.hex2))
+                : Object.values(appData.customColors || {}).map(c => buildCustomColorEntry(c.hex, c.label, c.key, c.styleMode, c.hex2));
+            return [...DEFAULT_COLOR_PALETTE, ...customList];
+        }
+
+        function normalizeHex(val) {
+            const raw = String(val || '').trim();
+            if (/^#[0-9a-fA-F]{6}$/.test(raw)) return raw.toLowerCase();
+            if (/^[0-9a-fA-F]{6}$/.test(raw)) return ('#' + raw).toLowerCase();
+            return null;
+        }
+
+        function updateNewCustomPreview() {
+            const box = document.getElementById('newCustomPreviewBox');
+            if (!box) return;
+            const c1 = normalizeHex(document.getElementById('newCustomColorHexText')?.value) || '#ef4444';
+            const c2 = normalizeHex(document.getElementById('newCustomColorHex2Text')?.value) || '#10b981';
+
+            box.className = 'px-2.5 py-1 rounded text-[10px] font-bold text-white bg-slate-900 border-[4px]';
+            box.removeAttribute('style');
+
+            if (newCustomStyleMode === 'candy') {
+                box.setAttribute('style', buildCandyStripeStyle(c1, c2, '#0f172a', 6));
+            } else if (newCustomStyleMode === 'dashed') {
+                box.classList.add('border-dashed');
+                box.style.borderColor = c1;
+            } else {
+                box.style.borderColor = c1;
+            }
+        }
+
+        function syncHexTextFromPicker(val) {
+            const txt = document.getElementById('newCustomColorHexText');
+            if (txt) txt.value = String(val || '').toUpperCase();
+            updateNewCustomPreview();
+        }
+
+        function syncPickerFromHexText(val) {
+            const hex = normalizeHex(val);
+            const picker = document.getElementById('newCustomColorHex');
+            if (hex && picker) picker.value = hex;
+            updateNewCustomPreview();
+        }
+
+        function syncHex2TextFromPicker(val) {
+            const txt = document.getElementById('newCustomColorHex2Text');
+            if (txt) txt.value = String(val || '').toUpperCase();
+            updateNewCustomPreview();
+        }
+
+        function syncPicker2FromHexText(val) {
+            const hex = normalizeHex(val);
+            const picker = document.getElementById('newCustomColorHex2');
+            if (hex && picker) picker.value = hex;
+            updateNewCustomPreview();
+        }
+
+        function selectNewCustomStyle(mode) {
+            newCustomStyleMode = normalizeStyleMode(mode);
+            document.querySelectorAll('.new-cstyle-btn').forEach(btn => {
+                if (btn.dataset.cstyle === newCustomStyleMode) {
+                    btn.className = "new-cstyle-btn bg-violet-600 text-white border border-violet-400 py-1 px-1.5 rounded text-[10px] font-bold transition cursor-pointer";
+                } else {
+                    btn.className = "new-cstyle-btn bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 py-1 px-1.5 rounded text-[10px] font-bold transition cursor-pointer";
+                }
+            });
+
+            const candyRow = document.getElementById('candyColor2Row');
+            if (candyRow) {
+                if (newCustomStyleMode === 'candy') {
+                    candyRow.classList.remove('hidden');
+                } else {
+                    candyRow.classList.add('hidden');
+                }
+            }
+            updateNewCustomPreview();
+        }
+
+        function createCustomColorInLibrary() {
+            const hexInput = document.getElementById('newCustomColorHexText').value;
+            const hex2Input = document.getElementById('newCustomColorHex2Text').value;
+            const labelInput = document.getElementById('newCustomColorLabel').value;
+            const cleanHex = normalizeHex(hexInput) || normalizeHex(document.getElementById('newCustomColorHex').value);
+            const cleanHex2 = normalizeHex(hex2Input) || normalizeHex(document.getElementById('newCustomColorHex2').value) || getDefaultSecondaryHex(cleanHex);
+
+            if (!cleanHex) {
+                alert("Mã màu chưa hợp lệ, hãy chọn màu hoặc nhập dạng #RRGGBB (VD: #EF4444).");
+                return;
+            }
+
+            if (!Array.isArray(appData.customColors)) {
+                appData.customColors = [];
+            }
+
+            const keySuffix = newCustomStyleMode === 'candy'
+                ? `${cleanHex.replace('#', '')}_${cleanHex2.replace('#', '')}_candy`
+                : cleanHex.replace('#', '');
+            const targetKey = 'custom_' + keySuffix;
+
+            const existingIdx = appData.customColors.findIndex(c => c.key === targetKey);
+            const newEntry = {
+                key: targetKey,
+                label: (labelInput || '').trim() || (newCustomStyleMode === 'candy' ? `${cleanHex.toUpperCase()} / ${cleanHex2.toUpperCase()}` : cleanHex.toUpperCase()),
+                hex: cleanHex,
+                hex2: cleanHex2,
+                styleMode: newCustomStyleMode
+            };
+
+            if (existingIdx !== -1) {
+                appData.customColors[existingIdx] = newEntry;
+            } else {
+                appData.customColors.push(newEntry);
+            }
+
+            document.getElementById('newCustomColorLabel').value = '';
+            saveFullData();
+            renderCustomLibraryChips();
+            renderColorStats();
+            renderPages();
+        }
+
+        function cycleCustomColorStyle(colorKey) {
+            if (!Array.isArray(appData.customColors)) return;
+            const item = appData.customColors.find(c => c.key === colorKey);
+            if (!item) return;
+            const cur = normalizeStyleMode(item.styleMode);
+            const order = ['solid', 'dashed', 'candy'];
+            const next = order[(order.indexOf(cur) + 1) % order.length];
+            item.styleMode = next;
+            if (next === 'candy' && !normalizeHex(item.hex2)) {
+                item.hex2 = getDefaultSecondaryHex(item.hex);
+            }
+
+            saveFullData();
+            renderCustomLibraryChips();
+            renderPages();
+        }
+
+        function deleteCustomColorFromLibrary(colorKey) {
+            if (!Array.isArray(appData.customColors)) return;
+            appData.customColors = appData.customColors.filter(c => c.key !== colorKey);
+            activeColorFilter = null;
+
+            appData.slots.forEach(p => {
+                if (!isSlotEmpty(p) && p.color === colorKey) {
+                    delete p.color;
+                    delete p.styleMode;
+                    delete p.color2;
+                }
+            });
+
+            saveFullData();
+            renderCustomLibraryChips();
+            renderColorStats();
+            renderPages();
+        }
+
+        function renderCustomLibraryChips() {
+            const box = document.getElementById('customColorLibraryChips');
+            if (!box) return;
+            const customs = Array.isArray(appData.customColors) ? appData.customColors : [];
+            if (customs.length === 0) {
+                box.innerHTML = `<span class="text-[10px] text-slate-500">Chưa có màu tự tạo nào. Tạo màu ở trên rồi bấm "Lưu vào kho".</span>`;
+                return;
+            }
+            box.innerHTML = customs.map(c => {
+                const st = normalizeStyleMode(c.styleMode);
+                const stLabel = getStyleShortLabel(st);
+                const c2 = normalizeHex(c.hex2) || getDefaultSecondaryHex(c.hex);
+                const dotStyle = st === 'candy'
+                    ? `background: repeating-linear-gradient(-45deg, ${c.hex} 0px, ${c.hex} 3px, ${c2} 3px, ${c2} 6px);`
+                    : `background-color:${c.hex};`;
+
+                return `
+                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-200">
+                        <span class="w-3 h-3 rounded-full inline-block shrink-0 border border-white/20" style="${dotStyle}"></span>
+                        <span>${escapeHtml(c.label)}</span>
+                        <button type="button" onclick="cycleCustomColorStyle('${c.key}')" title="Bấm để đổi kiểu của màu này (Liền / Đứt / Kẹo gậy)" class="px-1 rounded bg-violet-950/90 hover:bg-violet-800 text-violet-300 border border-violet-700/60 text-[9px] font-semibold cursor-pointer">${stLabel}</button>
+                        <button type="button" onclick="deleteCustomColorFromLibrary('${c.key}')" title="Xóa màu khỏi kho" class="text-slate-400 hover:text-rose-400 cursor-pointer">✕</button>
+                    </span>
+                `;
+            }).join('');
+        }
+
+        function normalizePageKey(name) {
+            return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        }
+
+        // Page mới hoặc chưa chọn màu -> mặc định không màu
+        function resolvePageColorTheme(page) {
+            const palette = getAllColorPalette();
+            const found = page.color ? palette.find(c => c.key === page.color) : null;
+            const baseTheme = found || UNCOLORED_THEME;
+
+            const styleMode = page.styleMode
+                ? normalizeStyleMode(page.styleMode)
+                : normalizeStyleMode(baseTheme.styleMode);
+
+            const hex2 = normalizeHex(page.color2) || normalizeHex(baseTheme.hex2) || getDefaultSecondaryHex(baseTheme.hex);
+
+            let cardClass = baseTheme.cardClass;
+            let inlineStyle = '';
+
+            if (styleMode === 'candy') {
+                cardClass = 'border-[4px] hover:brightness-105';
+                const innerBg = baseTheme.key === 'amber' ? '#1e293b' : '#0f172a';
+                inlineStyle = buildCandyStripeStyle(baseTheme.hex, hex2, innerBg, 8);
+            } else {
+                if (!baseTheme.cardClass) {
+                    cardClass = 'bg-slate-900 border-[4px] hover:brightness-105';
+                    inlineStyle = `border-color:${baseTheme.hex};`;
+                }
+                if (styleMode === 'dashed') {
+                    cardClass = cardClass.replace('border-solid', '').trim() + ' border-dashed';
+                }
+            }
+
+            const dividerClass = baseTheme.dividerClass || 'border-slate-500/50';
+            const dividerStyle = baseTheme.dividerClass ? '' : `border-color:${baseTheme.hex}80;`;
+            const groupKey = `${baseTheme.key}__${styleMode}${styleMode === 'candy' ? '_' + hex2 : ''}`;
+
+            return {
+                ...baseTheme,
+                hex2,
+                styleMode,
+                groupKey,
+                card: cardClass,
+                inlineStyle,
+                divider: dividerClass,
+                dividerStyle
+            };
+        }
+
+        // Khi chọn màu mới cho Page, áp dụng kiểu mặc định của màu đó để không bị dính kiểu đứt/kẹo từ màu trước
+        function setPageColor(pageId, colorKey) {
+            const pageIndex = appData.slots.findIndex(p => !isSlotEmpty(p) && p.id === pageId);
+            if (pageIndex === -1) return;
+            const page = appData.slots[pageIndex];
+
+            if (colorKey) {
+                page.color = colorKey;
+                const chosenPaletteItem = getAllColorPalette().find(c => c.key === colorKey);
+                const nextMode = (chosenPaletteItem && chosenPaletteItem.isCustom)
+                    ? normalizeStyleMode(chosenPaletteItem.styleMode)
+                    : 'solid';
+
+                if (nextMode !== 'solid') {
+                    page.styleMode = nextMode;
+                } else {
+                    delete page.styleMode;
+                }
+
+                if (nextMode === 'candy' && chosenPaletteItem && chosenPaletteItem.hex2) {
+                    page.color2 = normalizeHex(chosenPaletteItem.hex2);
+                } else {
+                    delete page.color2;
+                }
+
+                patchCloud({
+                    [`slots/${pageIndex}/color`]: colorKey,
+                    [`slots/${pageIndex}/styleMode`]: nextMode !== 'solid' ? nextMode : null,
+                    [`slots/${pageIndex}/color2`]: page.color2 || null
+                });
+            } else {
+                delete page.color;
+                delete page.styleMode;
+                delete page.color2;
+                patchCloud({
+                    [`slots/${pageIndex}/color`]: null,
+                    [`slots/${pageIndex}/styleMode`]: null,
+                    [`slots/${pageIndex}/color2`]: null
+                });
+            }
+            renderPages();
+        }
+
+        function setPageStyleMode(pageId, mode) {
+            const pageIndex = appData.slots.findIndex(p => !isSlotEmpty(p) && p.id === pageId);
+            if (pageIndex === -1) return;
+            const page = appData.slots[pageIndex];
+            const cleanMode = normalizeStyleMode(mode);
+
+            if (cleanMode !== 'solid') {
+                page.styleMode = cleanMode;
+            } else {
+                delete page.styleMode;
+            }
+
+            if (cleanMode === 'candy') {
+                const theme = resolvePageColorTheme(page);
+                if (!page.color) page.color = 'red';
+                page.color2 = normalizeHex(page.color2) || getDefaultSecondaryHex(theme.hex);
+                patchCloud({
+                    [`slots/${pageIndex}/color`]: page.color,
+                    [`slots/${pageIndex}/styleMode`]: 'candy',
+                    [`slots/${pageIndex}/color2`]: page.color2
+                });
+            } else {
+                delete page.color2;
+                patchCloud({
+                    [`slots/${pageIndex}/styleMode`]: cleanMode !== 'solid' ? cleanMode : null,
+                    [`slots/${pageIndex}/color2`]: null
+                });
+            }
+            renderPages();
+        }
+
+        function setPageSecondaryColor(pageId, hex2Val) {
+            const pageIndex = appData.slots.findIndex(p => !isSlotEmpty(p) && p.id === pageId);
+            if (pageIndex === -1) return;
+            const page = appData.slots[pageIndex];
+            const cleanHex2 = normalizeHex(hex2Val) || '#10b981';
+            page.styleMode = 'candy';
+            page.color2 = cleanHex2;
+            if (!page.color) page.color = 'red';
+
+            patchCloud({
+                [`slots/${pageIndex}/color`]: page.color,
+                [`slots/${pageIndex}/styleMode`]: 'candy',
+                [`slots/${pageIndex}/color2`]: cleanHex2
+            });
+            renderPages();
+        }
+
+        function openColorLibraryModal() {
+            selectNewCustomStyle(newCustomStyleMode);
+            renderCustomLibraryChips();
+            document.getElementById('colorLibraryModal').classList.remove('hidden');
+        }
+
+        function closeColorLibraryModal() {
+            document.getElementById('colorLibraryModal').classList.add('hidden');
+        }
+
+        function toggleColorFilter(groupKey) {
+            activeColorFilter = (activeColorFilter === groupKey) ? null : groupKey;
+            renderPages();
+        }
+
+        function renderColorStats() {
+            const statsBar = document.getElementById('colorStatsBar');
+            if (!statsBar) return;
+
+            const groupMap = {};
+            const groupOrder = [];
+            const allUniquePageKeys = new Set();
+            let totalSlots = 0;
+
+            appData.slots.forEach((p, idx) => {
+                if (isSlotEmpty(p)) return;
+                totalSlots++;
+
+                const normName = normalizePageKey(p.name) || `__id_${p.id}_${idx}`;
+                allUniquePageKeys.add(normName);
+
+                const theme = resolvePageColorTheme(p);
+                const gKey = theme.groupKey;
+
+                if (!groupMap[gKey]) {
+                    const styleSuffix = theme.styleMode !== 'solid' ? ` (${getStyleShortLabel(theme.styleMode)})` : '';
+                    groupMap[gKey] = {
+                        groupKey: gKey,
+                        label: theme.label + styleSuffix,
+                        hex: theme.hex,
+                        hex2: theme.hex2,
+                        styleMode: theme.styleMode,
+                        dotClass: theme.styleMode === 'solid' ? theme.dotClass : null,
+                        slotCount: 0,
+                        uniquePages: new Set()
+                    };
+                    groupOrder.push(gKey);
+                }
+
+                groupMap[gKey].slotCount++;
+                groupMap[gKey].uniquePages.add(normName);
+            });
+
+            const totalUniquePages = allUniquePageKeys.size;
+
+            if (totalSlots === 0) {
+                statsBar.innerHTML = `<span class="text-slate-500 text-[10px] px-1">Chưa có Page nào để thống kê màu.</span>`;
+                return;
+            }
+
+            const itemsHtml = groupOrder.map(gKey => {
+                const item = groupMap[gKey];
+                const slotCount = item.slotCount;
+                const uniqueCount = item.uniquePages.size;
+                const suffix = (uniqueCount !== slotCount) ? ` <span class="text-amber-300 font-semibold">(${uniqueCount}P)</span>` : '';
+                const isFiltered = activeColorFilter === gKey;
+                const activeCls = isFiltered
+                    ? 'bg-slate-700 text-white border-white ring-1 ring-white'
+                    : 'bg-slate-800/90 hover:bg-slate-800 text-slate-200 border-slate-700';
+
+                let dotHtml = '';
+                if (item.styleMode === 'candy') {
+                    dotHtml = `<span class="w-3 h-3 rounded-full shrink-0 border border-white/25" style="background: repeating-linear-gradient(-45deg, ${item.hex} 0px, ${item.hex} 3px, ${item.hex2} 3px, ${item.hex2} 6px);"></span>`;
+                } else if (item.dotClass) {
+                    dotHtml = `<span class="w-2.5 h-2.5 rounded-full ${item.dotClass} shrink-0"></span>`;
+                } else {
+                    dotHtml = `<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${item.hex}"></span>`;
+                }
+
+                return `
+                    <button type="button" onclick="toggleColorFilter('${gKey}')" title="Bấm để lọc nhóm ${escapeHtml(item.label)} (${slotCount} ô, ${uniqueCount} Page)"
+                        class="px-2 py-0.5 rounded-full border ${activeCls} flex items-center gap-1.5 transition cursor-pointer">
+                        ${dotHtml}
+                        <span class="text-[10px] font-medium">${escapeHtml(item.label)}</span>
+                        <b class="text-[11px] font-mono text-white">${slotCount}${suffix}</b>
+                    </button>
+                `;
+            }).join('');
+
+            const filterHint = activeColorFilter
+                ? `<button type="button" onclick="toggleColorFilter(activeColorFilter)" class="ml-auto text-[10px] text-blue-400 hover:text-blue-300 underline cursor-pointer">Hiện tất cả</button>`
+                : '';
+
+            const summaryText = (totalUniquePages !== totalSlots)
+                ? `🎨 Thống kê (${totalUniquePages} Page • ${totalSlots} ô):`
+                : `🎨 Thống kê (${totalUniquePages} Page):`;
+
+            statsBar.innerHTML = `
+                <span class="text-slate-400 font-semibold px-1 shrink-0">${summaryText}</span>
+                ${itemsHtml}
+                ${filterHint}
+            `;
+        }
 
         // Ngắt socket khi ẩn tab / chuyển app để tiết kiệm kết nối & data ngầm
         document.addEventListener('visibilitychange', () => {
@@ -316,6 +944,7 @@
 
         let appData = {
             cols: 4,
+            customColors: [],
             slots: [
                 {
                     id: 1,
@@ -384,16 +1013,36 @@
                         }
                     });
                 }
-                return {
+                const st = normalizeStyleMode(s.styleMode);
+                const obj = {
                     id: s.id,
                     name: s.name,
                     defaultTimes: s.defaultTimes || ['19:30'],
                     schedule: cleanSchedule
                 };
+                if (s.color) obj.color = s.color;
+                if (st !== 'solid') obj.styleMode = st;
+                if (s.color2 && st === 'candy') obj.color2 = s.color2;
+                return obj;
             });
+
+            const cleanCustomColors = Array.isArray(appData.customColors)
+                ? appData.customColors.map(c => {
+                    const st = normalizeStyleMode(c.styleMode);
+                    const entry = {
+                        key: c.key,
+                        label: c.label,
+                        hex: c.hex,
+                        styleMode: st
+                    };
+                    if (st === 'candy' && c.hex2) entry.hex2 = c.hex2;
+                    return entry;
+                })
+                : [];
 
             return {
                 cols: getCols(),
+                customColors: cleanCustomColors,
                 slots: cleanSlots
             };
         }
@@ -470,6 +1119,10 @@
             if (!appData.cols) {
                 appData.cols = 4;
                 needFullSave = true;
+            }
+
+            if (!Array.isArray(appData.customColors)) {
+                appData.customColors = Object.values(appData.customColors || {});
             }
 
             if (!Array.isArray(appData.slots)) {
@@ -873,6 +1526,7 @@
 
         function renderPages() {
             applyGridLayout();
+            renderColorStats();
             const container = document.getElementById('pagesGrid');
             container.innerHTML = '';
 
@@ -882,12 +1536,13 @@
                 return;
             }
 
-            const cols = getCols();
+            const palette = getAllColorPalette();
 
             appData.slots.forEach((p, index) => {
                 if (isSlotEmpty(p)) {
                     const emptyDiv = document.createElement('div');
-                    emptyDiv.className = `empty-slot rounded-lg p-2 min-h-[118px] flex flex-col items-center justify-center gap-1.5 cursor-pointer`;
+                    const dimClass = activeColorFilter ? 'opacity-30' : '';
+                    emptyDiv.className = `empty-slot ${dimClass} rounded-lg p-2 min-h-[118px] flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-opacity`;
                     emptyDiv.innerHTML = `
                         <span class="text-slate-500 text-[10px] font-medium">Ô trống #${index + 1}</span>
                         <div class="flex gap-1.5">
@@ -913,14 +1568,13 @@
                     container.appendChild(emptyDiv);
                 } else {
                     const card = document.createElement('div');
-                    const row = Math.floor(index / cols);
-                    const col = index % cols;
-                    const isRed = (row + col) % 2 === 0;
-                    const cardBgClass = isRed 
-                        ? 'bg-slate-900 border-2 border-red-500/85 hover:border-red-400' 
-                        : 'bg-slate-800/90 border-2 border-amber-400/85 hover:border-amber-300';
+                    const colorTheme = resolvePageColorTheme(p);
+                    const isDimmed = activeColorFilter && colorTheme.groupKey !== activeColorFilter;
 
-                    card.className = `page-card relative ${cardBgClass} rounded-lg p-2 flex flex-col justify-between transition-all duration-150 shadow-md`;
+                    card.className = `page-card relative ${colorTheme.card} ${isDimmed ? 'opacity-25 scale-[0.98]' : ''} rounded-lg p-2 flex flex-col justify-between transition-all duration-150 shadow-md`;
+                    if (colorTheme.inlineStyle) {
+                        card.setAttribute('style', colorTheme.inlineStyle);
+                    }
                     card.draggable = true;
                     card.dataset.index = index;
 
@@ -987,12 +1641,59 @@
                         </div>
                     `;
 
+                    const paletteSwatchesHtml = palette.map(c => {
+                        const isSelected = p.color === c.key;
+                        const selCls = isSelected ? 'ring-2 ring-white scale-110' : 'opacity-85 hover:opacity-100 hover:scale-110';
+                        const stHint = c.isCustom && c.styleMode && c.styleMode !== 'solid' ? ` [${getStyleShortLabel(c.styleMode)}]` : '';
+                        if (c.isCustom && c.styleMode === 'candy') {
+                            const c2 = normalizeHex(c.hex2) || getDefaultSecondaryHex(c.hex);
+                            return `<button type="button" onclick="setPageColor(${p.id}, '${c.key}')" title="${escapeHtml(c.label + stHint)}" style="background: repeating-linear-gradient(-45deg, ${c.hex} 0px, ${c.hex} 3px, ${c2} 3px, ${c2} 6px);" class="w-5 h-5 rounded-full border border-white/30 ${selCls} transition cursor-pointer"></button>`;
+                        }
+                        if (c.dotClass) {
+                            return `<button type="button" onclick="setPageColor(${p.id}, '${c.key}')" title="${escapeHtml(c.label + stHint)}" class="w-5 h-5 rounded-full ${c.dotClass} ${selCls} transition cursor-pointer"></button>`;
+                        }
+                        return `<button type="button" onclick="setPageColor(${p.id}, '${c.key}')" title="${escapeHtml(c.label + stHint)}" style="background-color:${c.hex}" class="w-5 h-5 rounded-full ${selCls} transition cursor-pointer"></button>`;
+                    }).join('');
+
+                    const noColorSwatchHtml = `<button type="button" onclick="setPageColor(${p.id}, null)" title="Không màu (mặc định)" class="w-5 h-5 rounded-full bg-slate-800 text-slate-300 border border-slate-500 text-[9px] font-bold flex items-center justify-center ${!p.color ? 'ring-2 ring-white scale-110' : 'opacity-80 hover:opacity-100 hover:scale-110'} transition cursor-pointer">∅</button>`;
+
+                    const addNewColorBtnHtml = `<button type="button" onclick="openColorLibraryModal()" title="Tạo màu mới vào kho" class="w-5 h-5 rounded-full bg-slate-800 hover:bg-violet-600 text-slate-200 border border-dashed border-slate-500 text-[10px] font-bold flex items-center justify-center transition cursor-pointer">+</button>`;
+
+                    const curStyle = colorTheme.styleMode || 'solid';
+                    const candyColor2PickerHtml = curStyle === 'candy'
+                        ? `<div class="mt-1.5 flex items-center justify-between gap-1.5 bg-slate-800/80 px-1.5 py-1 rounded border border-slate-700">
+                               <span class="text-[9px] text-emerald-300 font-semibold">🍬 Màu sọc 2:</span>
+                               <input type="color" value="${colorTheme.hex2}" onchange="setPageSecondaryColor(${p.id}, this.value)" class="w-6 h-4 rounded cursor-pointer bg-transparent border border-slate-600 p-0">
+                           </div>`
+                        : '';
+
+                    const styleModesHtml = `
+                        <div class="px-2.5 py-1.5 border-b border-slate-800">
+                            <div class="text-[10px] text-slate-400 font-semibold mb-1">✨ Kiểu thẻ:</div>
+                            <div class="grid grid-cols-3 gap-1">
+                                <button type="button" onclick="setPageStyleMode(${p.id}, 'solid')" class="px-1 py-0.5 rounded text-[10px] font-semibold ${curStyle === 'solid' ? 'bg-violet-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">Liền</button>
+                                <button type="button" onclick="setPageStyleMode(${p.id}, 'dashed')" class="px-1 py-0.5 rounded text-[10px] font-semibold ${curStyle === 'dashed' ? 'bg-violet-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">Đứt</button>
+                                <button type="button" onclick="setPageStyleMode(${p.id}, 'candy')" class="px-1 py-0.5 rounded text-[10px] font-semibold ${curStyle === 'candy' ? 'bg-violet-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">🍬 Kẹo</button>
+                            </div>
+                            ${candyColor2PickerHtml}
+                        </div>
+                    `;
+
                     card.innerHTML = `
                         <div class="flex flex-col h-full justify-between">
-                            <div class="relative flex items-start gap-1.5 mb-2 pb-1.5 border-b ${isRed ? 'border-red-500/40' : 'border-amber-400/40'}">
-                                <button type="button" onclick="toggleCardMenu(event, ${index})" class="text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] cursor-pointer shrink-0 transition" title="Bấm để Sửa / Xóa | Kéo thẻ để đổi vị trí">☰</button>
+                            <div class="relative flex items-start gap-1.5 mb-2 pb-1.5 border-b ${colorTheme.divider}" ${colorTheme.dividerStyle ? `style="${colorTheme.dividerStyle}"` : ''}>
+                                <button type="button" onclick="toggleCardMenu(event, ${index})" class="text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] cursor-pointer shrink-0 transition" title="Bấm để Đổi màu / Kiểu / Sửa / Xóa | Kéo thẻ để đổi vị trí">☰</button>
                                 
-                                <div id="card-menu-${index}" onclick="event.stopPropagation()" class="card-dropdown-menu hidden absolute left-0 top-6 z-40 bg-slate-900 border border-slate-600 rounded-lg shadow-2xl py-1 w-32 flex flex-col">
+                                <div id="card-menu-${index}" onclick="event.stopPropagation()" class="card-dropdown-menu hidden absolute left-0 top-6 z-40 bg-slate-900 border border-slate-600 rounded-lg shadow-2xl py-1 w-44 flex flex-col">
+                                    <div class="px-2.5 py-1.5 border-b border-slate-800">
+                                        <div class="text-[10px] text-slate-400 font-semibold mb-1.5">🎨 Chọn màu Page:</div>
+                                        <div class="grid grid-cols-5 gap-1.5 justify-items-center">
+                                            ${paletteSwatchesHtml}
+                                            ${noColorSwatchHtml}
+                                            ${addNewColorBtnHtml}
+                                        </div>
+                                    </div>
+                                    ${styleModesHtml}
                                     <button type="button" onclick="editPageName(${p.id})" class="w-full text-left px-2.5 py-1.5 text-[11px] text-slate-200 hover:bg-slate-800 flex items-center gap-1.5">✏️ Sửa tên</button>
                                     <button type="button" onclick="turnSlotIntoEmpty(${index})" class="w-full text-left px-2.5 py-1.5 text-[11px] text-amber-300 hover:bg-slate-800 flex items-center gap-1.5">🕳️ Thành ô trống</button>
                                     <button type="button" onclick="deletePage(${p.id})" class="w-full text-left px-2.5 py-1.5 text-[11px] text-rose-400 hover:bg-slate-800 flex items-center gap-1.5 border-t border-slate-800">🗑 Xóa Page</button>
