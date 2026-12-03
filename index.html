@@ -96,6 +96,11 @@
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
+        .tabs-scrollbar::-webkit-scrollbar { height: 5px; }
+        .tabs-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .tabs-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+        .tabs-scrollbar:hover::-webkit-scrollbar-thumb { background: #64748b; }
+
         .insert-btn {
             opacity: 0.55;
             transition: all 0.15s ease;
@@ -140,7 +145,7 @@
         </div>
 
         <!-- Thanh Tab Động Nhiều Ngày (Ghim cố định khi cuộn trang) -->
-        <div id="tabsContainer" class="sticky top-0 z-30 bg-darkBg/95 backdrop-blur-sm flex items-center border-b border-slate-700 mb-2 pt-1.5 pb-1 -mx-2 px-2 gap-1.5 overflow-x-auto no-scrollbar"></div>
+        <div id="tabsContainer" class="sticky top-0 z-30 bg-darkBg/95 backdrop-blur-sm flex items-center border-b border-slate-700 mb-2 pt-1.5 pb-1 -mx-2 px-2 gap-1.5 overflow-x-auto tabs-scrollbar"></div>
 
         <!-- Thống kê số lượng ô & Page theo màu -->
         <div id="colorStatsBar" class="flex items-center gap-1.5 flex-wrap mb-2.5 px-1 py-1 bg-slate-900/75 border border-slate-800 rounded-lg text-[11px]"></div>
@@ -1324,6 +1329,14 @@
             container.innerHTML = html;
         }
 
+        const tabsEl = document.getElementById('tabsContainer');
+        tabsEl.addEventListener('wheel', (e) => {
+            if (e.deltaY !== 0 && tabsEl.scrollWidth > tabsEl.clientWidth) {
+                e.preventDefault();
+                tabsEl.scrollLeft += e.deltaY;
+            }
+        }, { passive: false });
+
         function toggleCardMenu(e, index) {
             e.stopPropagation();
             const targetMenu = document.getElementById(`card-menu-${index}`);
@@ -2101,3 +2114,4 @@
     </script>
 </body>
 </html>
+```[cite: 1]
