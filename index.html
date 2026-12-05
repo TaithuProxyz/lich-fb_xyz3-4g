@@ -84,6 +84,19 @@
         .page-card { cursor: grab; }
         .page-card:active { cursor: grabbing; }
         .page-card.dragging { opacity: 0.4; border-style: dashed; border-color: #ef4444; }
+
+        /* Hiệu ứng tối & mờ dần kiểu sắp tan biến cho những ngày chưa tới chu kỳ đăng */
+        .dissolve-card {
+            opacity: 0.34 !important;
+            filter: brightness(0.45) saturate(0.45) blur(0.35px);
+            -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9) 15%, rgba(0, 0, 0, 0.35) 100%);
+            mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9) 15%, rgba(0, 0, 0, 0.35) 100%);
+        }
+        .dissolve-card:hover {
+            opacity: 0.52 !important;
+            filter: brightness(0.6) saturate(0.6) blur(0.15px);
+        }
+
         .empty-slot { border: 2px dashed rgba(100, 116, 139, 0.3); transition: all 0.2s; }
         .empty-slot.drag-over { border-color: #ef4444; background-color: rgba(239, 68, 68, 0.05); }
         .clickable-box { cursor: pointer; transition: all 0.15s ease; }
@@ -309,6 +322,72 @@
         let modalTriState = 0; // 0: Tối, 1: Sáng (nối liền), 2: Vàng (đứt liên kết)
         let activeColorFilter = null; // null = tất cả, hoặc groupKey để lọc nhóm màu + kiểu
         let newCustomStyleMode = 'solid'; // 'solid' | 'dashed' | 'candy'
+
+        // Chu kỳ đăng 1 / 2 / 3 ngày (mặc định 1 ngày) + ngày mốc bắt đầu chu kỳ (mặc định Hôm nay)
+        function normalizePostInterval(val) {
+            const n = parseInt(val, 10);
+            return (n === 2 || n === 3) ? n : 1;
+        }
+
+        function normalizeCycleStartDate(dateStr) {
+            const todayStr = getTodayStr();
+            if (typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+                return dateStr >= todayStr ? dateStr : todayStr;
+            }
+            return todayStr;
+        }
+
+        function isDayNotYetDueForPage(page, dateStr) {
+            const interval = normalizePostInterval(page.postInterval);
+            if (interval <= 1) return false;
+            const startDate = normalizeCycleStartDate(page.cycleStartDate);
+            const diff = getDayDiff(startDate, dateStr);
+            if (diff < 0) return true;
+            return (diff % interval) !== 0;
+        }
+
+        function setPagePostInterval(pageId, intervalVal) {
+            const pageIndex = appData.slots.findIndex(p => !isSlotEmpty(p) && p.id === pageId);
+            if (pageIndex === -1) return;
+            const cleanInterval = normalizePostInterval(intervalVal);
+            const cleanStart = normalizeCycleStartDate(appData.slots[pageIndex].cycleStartDate);
+            appData.slots[pageIndex].postInterval = cleanInterval;
+            appData.slots[pageIndex].cycleStartDate = cleanStart;
+            patchCloud({
+                [`slots/${pageIndex}/postInterval`]: cleanInterval,
+                [`slots/${pageIndex}/cycleStartDate`]: cleanStart
+            });
+            renderPages();
+        }
+
+        function setPageCycleStartDate(pageId, targetDateStr) {
+            const pageIndex = appData.slots.findIndex(p => !isSlotEmpty(p) && p.id === pageId);
+            if (pageIndex === -1) return;
+            const cleanStart = normalizeCycleStartDate(targetDateStr);
+            appData.slots[pageIndex].cycleStartDate = cleanStart;
+            patchCloud({
+                [`slots/${pageIndex}/cycleStartDate`]: cleanStart
+            });
+            renderPages();
+        }
+
+        function cyclePagePostInterval(e, pageId) {
+            e.stopPropagation();
+            const pageIndex = appData.slots.findIndex(p => !isSlotEmpty(p) && p.id === pageId);
+            if (pageIndex === -1) return;
+            const cur = normalizePostInterval(appData.slots[pageIndex].postInterval);
+            const next = cur === 1 ? 2 : (cur === 2 ? 3 : 1);
+            setPagePostInterval(pageId, next);
+        }
+
+        function getCycleStartLabel(dateStr) {
+            const todayStr = getTodayStr();
+            const clean = normalizeCycleStartDate(dateStr);
+            if (clean === todayStr) return 'Hôm nay';
+            if (clean === addDays(todayStr, 1)) return 'Ngày mai';
+            if (clean === addDays(todayStr, 2)) return 'Ngày mốt';
+            return formatDisplayDate(clean);
+        }
 
         // Thẻ mặc định không màu (trung tính)
         const UNCOLORED_THEME = {
@@ -879,7 +958,6 @@
             const s = Number(state) || 0;
             const sizeClass = isCard ? 'w-7 h-6' : 'w-6 h-6';
             if (s === 2) {
-                // Trạng thái 3: Vàng + 2 mắt xích đứt rời kèm tia vỡ ở điểm đứt
                 return `
                     <svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="${sizeClass}">
                         <path d="M12.5 8.5H8.5A4.5 4.5 0 0 0 8.5 17.5H12.5"></path>
@@ -893,7 +971,6 @@
                     </svg>
                 `;
             }
-            // Trạng thái 1 (Tối) & Trạng thái 2 (Sáng tím hồng): giữ nguyên kiểu mắt xích chéo cũ
             return `
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="${sizeClass}">
                     <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
@@ -1005,6 +1082,8 @@
                     id: 1,
                     name: 'Kiến Thức Thú Cưng',
                     defaultTimes: ['19:30'],
+                    postInterval: 1,
+                    cycleStartDate: getTodayStr(),
                     schedule: {}
                 }
             ]
@@ -1069,10 +1148,14 @@
                     });
                 }
                 const st = normalizeStyleMode(s.styleMode);
+                const interval = normalizePostInterval(s.postInterval);
+                const cycleStart = normalizeCycleStartDate(s.cycleStartDate);
                 const obj = {
                     id: s.id,
                     name: s.name,
                     defaultTimes: s.defaultTimes || ['19:30'],
+                    postInterval: interval,
+                    cycleStartDate: cycleStart,
                     schedule: cleanSchedule
                 };
                 if (s.color) obj.color = s.color;
@@ -1188,6 +1271,8 @@
             appData.slots = appData.slots.map(p => {
                 if (isSlotEmpty(p)) return createEmptySlot();
                 if (!p.schedule) p.schedule = {};
+                if (!p.postInterval) p.postInterval = 1;
+                p.cycleStartDate = normalizeCycleStartDate(p.cycleStartDate);
                 return p;
             });
 
@@ -1600,6 +1685,9 @@
             }
 
             const palette = getAllColorPalette();
+            const todayStr = getTodayStr();
+            const tomorrowStr = addDays(todayStr, 1);
+            const dayAfterStr = addDays(todayStr, 2);
 
             appData.slots.forEach((p, index) => {
                 if (isSlotEmpty(p)) {
@@ -1633,8 +1721,15 @@
                     const card = document.createElement('div');
                     const colorTheme = resolvePageColorTheme(p);
                     const isDimmed = activeColorFilter && colorTheme.groupKey !== activeColorFilter;
+                    const slot = readPageDaySlot(p, currentSelectedDate);
+                    const postInterval = normalizePostInterval(p.postInterval);
+                    const cycleStartDate = normalizeCycleStartDate(p.cycleStartDate);
+                    const isNotYetDue = (slot.status === 'none') && isDayNotYetDueForPage(p, currentSelectedDate);
 
-                    card.className = `page-card relative ${colorTheme.card} ${isDimmed ? 'opacity-25 scale-[0.98]' : ''} rounded-lg p-2 flex flex-col justify-between transition-all duration-150 shadow-md`;
+                    const filterDimClass = isDimmed ? 'opacity-25 scale-[0.98]' : '';
+                    const dissolveClass = isNotYetDue ? 'dissolve-card' : '';
+
+                    card.className = `page-card relative ${colorTheme.card} ${filterDimClass} ${dissolveClass} rounded-lg p-2 flex flex-col justify-between transition-all duration-200 shadow-md`;
                     if (colorTheme.inlineStyle) {
                         card.setAttribute('style', colorTheme.inlineStyle);
                     }
@@ -1665,11 +1760,10 @@
                         }
                     });
 
-                    const slot = readPageDaySlot(p, currentSelectedDate);
                     let bulbClass = 'text-slate-600 opacity-50';
                     let bgBox = 'border border-slate-700 bg-darkBg/60';
-                    let statusText = 'Chưa đăng';
-                    let labelColor = 'text-slate-400';
+                    let statusText = isNotYetDue ? 'Chờ ngày đăng' : 'Chưa đăng';
+                    let labelColor = isNotYetDue ? 'text-slate-500 italic' : 'text-slate-400';
 
                     if (slot.status === 'scheduled') {
                         bulbClass = 'text-blue-200 neon-blue opacity-100';
@@ -1742,12 +1836,36 @@
                         </div>
                     `;
 
+                    const tabQuickBtn = (currentSelectedDate !== todayStr && currentSelectedDate !== tomorrowStr && currentSelectedDate !== dayAfterStr)
+                        ? `<button type="button" onclick="setPageCycleStartDate(${p.id}, '${currentSelectedDate}')" class="col-span-3 px-1 py-0.5 rounded text-[10px] font-semibold ${cycleStartDate === currentSelectedDate ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-emerald-300 hover:bg-slate-700'}">📍 Mốc theo tab đang xem (${formatDisplayDate(currentSelectedDate)})</button>`
+                        : '';
+
+                    const intervalMenuHtml = `
+                        <div class="px-2.5 py-1.5 border-b border-slate-800">
+                            <div class="text-[10px] text-slate-400 font-semibold mb-1">⏱️ Chu kỳ đăng:</div>
+                            <div class="grid grid-cols-3 gap-1 mb-1.5">
+                                <button type="button" onclick="setPagePostInterval(${p.id}, 1)" class="px-1 py-0.5 rounded text-[10px] font-semibold ${postInterval === 1 ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">1 ngày</button>
+                                <button type="button" onclick="setPagePostInterval(${p.id}, 2)" class="px-1 py-0.5 rounded text-[10px] font-semibold ${postInterval === 2 ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">2 ngày</button>
+                                <button type="button" onclick="setPagePostInterval(${p.id}, 3)" class="px-1 py-0.5 rounded text-[10px] font-semibold ${postInterval === 3 ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">3 ngày</button>
+                            </div>
+                            <div class="text-[10px] text-slate-400 font-semibold mb-1">📌 Ngày áp dụng chu kỳ:</div>
+                            <div class="grid grid-cols-3 gap-1 mb-1">
+                                <button type="button" onclick="setPageCycleStartDate(${p.id}, '${todayStr}')" class="px-1 py-0.5 rounded text-[10px] font-semibold ${cycleStartDate === todayStr ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">Hôm nay</button>
+                                <button type="button" onclick="setPageCycleStartDate(${p.id}, '${tomorrowStr}')" class="px-1 py-0.5 rounded text-[10px] font-semibold ${cycleStartDate === tomorrowStr ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">Ngày mai</button>
+                                <button type="button" onclick="setPageCycleStartDate(${p.id}, '${dayAfterStr}')" class="px-1 py-0.5 rounded text-[10px] font-semibold ${cycleStartDate === dayAfterStr ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">Ngày mốt</button>
+                                ${tabQuickBtn}
+                            </div>
+                            <input type="date" min="${todayStr}" value="${cycleStartDate}" onchange="setPageCycleStartDate(${p.id}, this.value)"
+                                class="w-full bg-darkBg border border-slate-700 rounded px-1.5 py-0.5 text-[10px] font-mono text-white focus:outline-none focus:border-emerald-400">
+                        </div>
+                    `;
+
                     card.innerHTML = `
                         <div class="flex flex-col h-full justify-between">
                             <div class="relative flex items-start gap-1.5 mb-2 pb-1.5 border-b ${colorTheme.divider}" ${colorTheme.dividerStyle ? `style="${colorTheme.dividerStyle}"` : ''}>
-                                <button type="button" onclick="toggleCardMenu(event, ${index})" class="text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] cursor-pointer shrink-0 transition" title="Bấm để Đổi màu / Kiểu / Sửa / Xóa | Kéo thẻ để đổi vị trí">☰</button>
+                                <button type="button" onclick="toggleCardMenu(event, ${index})" class="text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] cursor-pointer shrink-0 transition" title="Bấm để Đổi màu / Chu kỳ / Ngày mốc / Kiểu / Sửa / Xóa | Kéo thẻ để đổi vị trí">☰</button>
                                 
-                                <div id="card-menu-${index}" onclick="event.stopPropagation()" class="card-dropdown-menu hidden absolute left-0 top-6 z-40 bg-slate-900 border border-slate-600 rounded-lg shadow-2xl py-1 w-44 flex flex-col">
+                                <div id="card-menu-${index}" onclick="event.stopPropagation()" class="card-dropdown-menu hidden absolute left-0 top-6 z-40 bg-slate-900 border border-slate-600 rounded-lg shadow-2xl py-1 w-48 flex flex-col">
                                     <div class="px-2.5 py-1.5 border-b border-slate-800">
                                         <div class="text-[10px] text-slate-400 font-semibold mb-1.5">🎨 Chọn màu Page:</div>
                                         <div class="grid grid-cols-5 gap-1.5 justify-items-center">
@@ -1756,6 +1874,7 @@
                                             ${addNewColorBtnHtml}
                                         </div>
                                     </div>
+                                    ${intervalMenuHtml}
                                     ${styleModesHtml}
                                     <button type="button" onclick="editPageName(${p.id})" class="w-full text-left px-2.5 py-1.5 text-[11px] text-slate-200 hover:bg-slate-800 flex items-center gap-1.5">✏️ Sửa tên</button>
                                     <button type="button" onclick="turnSlotIntoEmpty(${index})" class="w-full text-left px-2.5 py-1.5 text-[11px] text-amber-300 hover:bg-slate-800 flex items-center gap-1.5">🕳️ Thành ô trống</button>
@@ -1921,6 +2040,8 @@
                     id: Date.now(),
                     name: name.trim(),
                     defaultTimes: ['19:30'],
+                    postInterval: 1,
+                    cycleStartDate: getTodayStr(),
                     schedule: {}
                 };
                 appData.slots[index] = newObj;
@@ -2002,6 +2123,8 @@
                 id: Date.now(),
                 name: name.trim(),
                 defaultTimes: [time1],
+                postInterval: 1,
+                cycleStartDate: getTodayStr(),
                 schedule: {}
             };
 
@@ -2114,4 +2237,3 @@
     </script>
 </body>
 </html>
-```[cite: 1]
